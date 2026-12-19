@@ -1,0 +1,348 @@
+-- 1.1. Выбрать из произвольной таблицы данные и отсортировать их по двум произвольным признакам (разные направления сортировки)
+SELECT ItemID, ItemName, CategoryID, EstimatedValue
+FROM Items
+ORDER BY CategoryID ASC, EstimatedValue DESC;
+
+-- 1.2. Выборка с условием отбора (WHERE) - 3 запроса. Запрос 1 (Условие по сумме и статусу): Вывести активные договоры, по которым выдана ссуда более 15 000 руб.
+SELECT ContractID, ContractDate, LoanAmount, Status
+FROM Contracts
+WHERE Status = N'Активен' AND LoanAmount > 15000;
+
+-- 1.2. Запрос 2 (WHERE + BETWEEN): Вывести договоры, оформленные в октябре 2026 года.
+SELECT ContractID, ClientID, ContractDate, LoanAmount
+FROM Contracts
+WHERE ContractDate BETWEEN '2026-10-01' AND '2026-10-31';
+
+-- 1.2. Запрос 3 (WHERE + IS NOT NULL): Вывести товары, выставленные на продажу, у которых указана цена продажи.
+SELECT ItemID, ItemName, EstimatedValue, SalePrice
+FROM Items
+WHERE IsForSale = 1 AND SalePrice IS NOT NULL;
+
+-- 1.3. Запрос 1 (Агрегатные функции без группировки): Общее количество договоров, сумма и максимум ссуды.
+SELECT
+    COUNT(*) AS TotalContracts,
+    SUM(LoanAmount) AS TotalLoanSum,
+    MAX(LoanAmount) AS MaxLoan
+FROM Contracts;
+
+-- 1.3. Запрос 2 (Агрегатные функции с GROUP BY): Количество договоров и средняя сумма ссуды по статусам.
+SELECT
+    Status,
+    COUNT(ContractID) AS ContractsCount,
+    AVG(LoanAmount) AS AvgLoanAmount
+FROM Contracts
+GROUP BY Status;
+
+-- 1.3. Запрос 3 (Агрегатные функции с GROUP BY): Суммарная оценочная стоимость товаров в каждой категории.
+SELECT
+    CategoryID,
+    COUNT(ItemID) AS ItemsCount,
+    SUM(EstimatedValue) AS TotalEstimatedValue
+FROM Items
+GROUP BY CategoryID;
+
+-- 1.4. Запрос 1 (GROUP BY ROLLUP по 2 столбцам): Подытоги по сумме ссуд в разрезе статусов и сотрудников.
+SELECT
+    Status,
+    EmployeeID,
+    SUM(LoanAmount) AS TotalLoan
+FROM Contracts
+GROUP BY ROLLUP (Status, EmployeeID);
+
+-- 1.4. Запрос 2 (GROUP BY CUBE по 2 столбцам): Все комбинации подытогов по категориям и флагу продажи.
+SELECT
+    CategoryID,
+    IsForSale,
+    COUNT(ItemID) AS ItemsCount,
+    SUM(EstimatedValue) AS TotalValue
+FROM Items
+GROUP BY CUBE (CategoryID, IsForSale);
+
+-- 1.5. Поиск объектов, в названиях которых НЕТ заданной последовательности букв (NOT LIKE)
+SELECT ItemID, ItemName, EstimatedValue
+FROM Items
+WHERE ItemName NOT LIKE N'%золот%';
+
+-- 2.1. Запрос 1 (Классическое соединение через WHERE): Договоры с заменой кодов на ФИО клиента и сотрудника.
+SELECT
+    c.ContractID,
+    cl.FullName AS ClientName,
+    e.FullName AS EmployeeName,
+    c.ContractDate,
+    c.LoanAmount,
+    c.Status
+FROM Contracts c, Clients cl, Employees e
+WHERE c.ClientID = cl.ClientID
+  AND c.EmployeeID = e.EmployeeID;
+
+-- 2.1. Запрос 2 (Классическое соединение через WHERE): Товары с названием категории и датой договора.
+SELECT
+    i.ItemName,
+    cat.CategoryName,
+    c.ContractDate,
+    i.EstimatedValue
+FROM Items i, Categories cat, Contracts c
+WHERE i.CategoryID = cat.CategoryID
+  AND i.ContractID = c.ContractID;
+
+-- 2.2. Запрос 1 (INNER JOIN): Договоры с заменой кодов на ФИО клиента и сотрудника.
+SELECT
+    c.ContractID,
+    cl.FullName AS ClientName,
+    e.FullName AS EmployeeName,
+    c.ContractDate,
+    c.LoanAmount,
+    c.Status
+FROM Contracts c
+INNER JOIN Clients cl ON c.ClientID = cl.ClientID
+INNER JOIN Employees e ON c.EmployeeID = e.EmployeeID;
+
+-- 2.2. Запрос 2 (INNER JOIN): Товары с названием категории и датой договора.
+SELECT
+    i.ItemName,
+    cat.CategoryName,
+    c.ContractDate,
+    i.EstimatedValue
+FROM Items i
+INNER JOIN Categories cat ON i.CategoryID = cat.CategoryID
+INNER JOIN Contracts c ON i.ContractID = c.ContractID;
+
+-- 2.3. Запрос 1 (LEFT JOIN): Все клиенты и их договоры (включая клиентов без договоров).
+SELECT
+    cl.ClientID,
+    cl.FullName,
+    c.ContractID,
+    c.LoanAmount
+FROM Clients cl
+LEFT JOIN Contracts c ON cl.ClientID = c.ClientID;
+
+-- 2.3. Запрос 2 (LEFT JOIN): Все категории товаров и числящиеся в них товары.
+SELECT
+    cat.CategoryName,
+    i.ItemName,
+    i.EstimatedValue
+FROM Categories cat
+LEFT JOIN Items i ON cat.CategoryID = i.CategoryID;
+
+-- 2.4. Запрос 1 (RIGHT JOIN): Все договоры и сотрудники, их оформившие (включая сотрудников без договоров).
+SELECT
+    c.ContractID,
+    c.ContractDate,
+    e.FullName AS EmployeeName,
+    e.Position
+FROM Contracts c
+RIGHT JOIN Employees e ON c.EmployeeID = e.EmployeeID;
+
+-- 2.4. Запрос 2 (RIGHT JOIN): Все товары и их категории (вывод всех категорий из правой таблицы).
+SELECT
+    i.ItemName,
+    i.SalePrice,
+    cat.CategoryName
+FROM Items i
+RIGHT JOIN Categories cat ON i.CategoryID = cat.CategoryID;
+
+-- 2.5. Запрос 1 (JOIN + агрегатные функции и GROUP BY): Количество договоров и сумма ссуд по каждому клиенту.
+SELECT
+    cl.FullName,
+    COUNT(c.ContractID) AS TotalContracts,
+    ISNULL(SUM(c.LoanAmount), 0) AS TotalLoan
+FROM Clients cl
+LEFT JOIN Contracts c ON cl.ClientID = c.ClientID
+GROUP BY cl.ClientID, cl.FullName;
+
+-- 2.5. Запрос 2 (JOIN + агрегатные функции и GROUP BY): Количество и средняя стоимость товаров по категориям.
+SELECT
+    cat.CategoryName,
+    COUNT(i.ItemID) AS ItemsCount,
+    AVG(i.EstimatedValue) AS AvgValue
+FROM Categories cat
+INNER JOIN Items i ON cat.CategoryID = i.CategoryID
+GROUP BY cat.CategoryName;
+
+-- 2.6. Запрос 1 (GROUP BY + HAVING): Категории товаров, в которых числится более 1 товара.
+SELECT
+    cat.CategoryName,
+    COUNT(i.ItemID) AS ItemsCount
+FROM Categories cat
+INNER JOIN Items i ON cat.CategoryID = i.CategoryID
+GROUP BY cat.CategoryName
+HAVING COUNT(i.ItemID) > 1;
+
+-- 2.6. Запрос 2 (GROUP BY + HAVING): Сотрудники, оформившие договоров на общую сумму свыше 50 000 руб.
+SELECT
+    e.FullName,
+    SUM(c.LoanAmount) AS TotalIssued
+FROM Employees e
+INNER JOIN Contracts c ON e.EmployeeID = c.EmployeeID
+GROUP BY e.EmployeeID, e.FullName
+HAVING SUM(c.LoanAmount) > 50000;
+
+-- 2.7. Запрос 1 (Вложенный запрос с IN): Клиенты, у которых есть хотя бы один просроченный договор.
+SELECT ClientID, FullName, Phone
+FROM Clients
+WHERE ClientID IN (
+    SELECT ClientID
+    FROM Contracts
+    WHERE Status = N'Просрочен'
+);
+
+-- 2.7. Запрос 2 (Вложенный запрос с EXISTS): Категории, в которых есть товары на продажу.
+SELECT CategoryID, CategoryName
+FROM Categories cat
+WHERE EXISTS (
+    SELECT 1
+    FROM Items i
+    WHERE i.CategoryID = cat.CategoryID AND i.IsForSale = 1
+);
+
+-- 2.7. Запрос 3 (Соотнесенный подзапрос): Товары дороже средней оценочной стоимости в своей категории.
+SELECT i1.ItemName, i1.CategoryID, i1.EstimatedValue
+FROM Items i1
+WHERE i1.EstimatedValue > (
+    SELECT AVG(i2.EstimatedValue)
+    FROM Items i2
+    WHERE i2.CategoryID = i1.CategoryID
+);
+
+-- 3.1. Шаг 1 (Создание VIEW 1): Представление для активных договоров.
+CREATE VIEW vw_ActiveContracts AS
+SELECT
+    c.ContractID,
+    cl.FullName AS ClientName,
+    cl.Phone,
+    i.ItemName,
+    c.ContractDate,
+    c.ReturnDate,
+    c.LoanAmount
+FROM Contracts c
+INNER JOIN Clients cl ON c.ClientID = cl.ClientID
+INNER JOIN Items i ON c.ContractID = i.ContractID
+WHERE c.Status = N'Активен';
+
+-- 3.1. Шаг 2 (Создание VIEW 2): Представление для сводки по категориям товаров.
+CREATE VIEW vw_CategorySummary AS
+SELECT
+    cat.CategoryName,
+    COUNT(i.ItemID) AS TotalItems,
+    SUM(i.EstimatedValue) AS TotalEstimatedValue
+FROM Categories cat
+LEFT JOIN Items i ON cat.CategoryID = i.CategoryID
+GROUP BY cat.CategoryName;
+
+-- 3.1. Шаг 3 (Выборка из созданных представлений для скриншотов)
+SELECT * FROM vw_ActiveContracts;
+SELECT * FROM vw_CategorySummary;
+
+-- 3.2. Запрос 1 (CTE): Клиенты, чья общая сумма займов превышает среднюю по всем клиентам.
+WITH ClientTotals AS (
+    SELECT
+        ClientID,
+        SUM(LoanAmount) AS TotalLoan
+    FROM Contracts
+    GROUP BY ClientID
+)
+SELECT
+    cl.FullName,
+    ct.TotalLoan
+FROM ClientTotals ct
+INNER JOIN Clients cl ON ct.ClientID = cl.ClientID
+WHERE ct.TotalLoan > (SELECT AVG(TotalLoan) FROM ClientTotals);
+
+-- 3.2. Запрос 2 (CTE): Товары на продажу с расчетом потенциальной наценки ломбарда.
+WITH SaleItemsCTE AS (
+    SELECT
+        i.ItemName,
+        i.SalePrice,
+        c.LoanAmount,
+        (i.SalePrice - c.LoanAmount) AS ProfitMargin
+    FROM Items i
+    INNER JOIN Contracts c ON i.ContractID = c.ContractID
+    WHERE i.IsForSale = 1
+)
+SELECT *
+FROM SaleItemsCTE
+WHERE ProfitMargin > 0
+ORDER BY ProfitMargin DESC;
+
+-- 4.1. Запрос 1 (ROW_NUMBER без PARTITION BY): Нумерация договоров по убыванию суммы ссуды.
+SELECT
+    ROW_NUMBER() OVER (ORDER BY LoanAmount DESC) AS RowNum,
+    ContractID,
+    ContractDate,
+    LoanAmount
+FROM Contracts;
+
+-- 4.1. Запрос 2 (RANK и DENSE_RANK с PARTITION BY): Ранжирование товаров по стоимости внутри каждой категории.
+SELECT
+    cat.CategoryName,
+    i.ItemName,
+    i.EstimatedValue,
+    RANK() OVER (PARTITION BY i.CategoryID ORDER BY i.EstimatedValue DESC) AS RankInCat,
+    DENSE_RANK() OVER (PARTITION BY i.CategoryID ORDER BY i.EstimatedValue DESC) AS DenseRankInCat
+FROM Items i
+INNER JOIN Categories cat ON i.CategoryID = cat.CategoryID;
+
+-- 4.1. Запрос 3 (ROW_NUMBER с PARTITION BY): Поиск самого последнего договора каждого клиента.
+WITH RankedContracts AS (
+    SELECT
+        ClientID,
+        ContractID,
+        ContractDate,
+        LoanAmount,
+        ROW_NUMBER() OVER (PARTITION BY ClientID ORDER BY ContractDate DESC) AS rn
+    FROM Contracts
+)
+SELECT ClientID, ContractID, ContractDate, LoanAmount
+FROM RankedContracts
+WHERE rn = 1;
+
+-- 5.1. Запрос 1 (UNION с сортировкой): Единый справочник контактов клиентов и сотрудников.
+SELECT FullName, Phone, N'Клиент' AS PersonRole
+FROM Clients
+UNION
+SELECT FullName, N'Не указан' AS Phone, N'Сотрудник' AS PersonRole
+FROM Employees
+ORDER BY FullName ASC;
+
+-- 5.1. Запрос 2 (INTERSECT): Клиенты, имеющие одновременно и выкупленные, и активные договоры.
+SELECT ClientID FROM Contracts WHERE Status = N'Выкуплен'
+INTERSECT
+SELECT ClientID FROM Contracts WHERE Status = N'Активен';
+
+-- 5.1. Запрос 3 (EXCEPT): Клиенты, у которых ни разу не было просроченных договоров.
+SELECT ClientID FROM Contracts
+EXCEPT
+SELECT ClientID FROM Contracts WHERE Status = N'Просрочен';
+
+-- 6.1. Сводная таблица с использованием CASE: Количество договоров по статусам по месяцам 2026 года.
+SELECT
+    MONTH(ContractDate) AS ContractMonth,
+    COUNT(CASE WHEN Status = N'Активен' THEN 1 END) AS ActiveCount,
+    COUNT(CASE WHEN Status = N'Выкуплен' THEN 1 END) AS RedeemedCount,
+    COUNT(CASE WHEN Status = N'Просрочен' THEN 1 END) AS OverdueCount
+FROM Contracts
+WHERE YEAR(ContractDate) = 2026
+GROUP BY MONTH(ContractDate)
+ORDER BY ContractMonth;
+
+-- 6.2. Запрос 1 (PIVOT): Сумма выданных ссуд по статусам договоров для каждого сотрудника.
+SELECT EmployeeID, [Активен], [Выкуплен], [Просрочен]
+FROM (
+    SELECT EmployeeID, Status, LoanAmount
+    FROM Contracts
+) AS SourceTable
+PIVOT (
+    SUM(LoanAmount)
+    FOR Status IN ([Активен], [Выкуплен], [Просрочен])
+) AS PivotTable;
+
+-- 6.2. Запрос 2 (UNPIVOT): Преобразование оценочной стоимости и цены продажи в единый столбец.
+SELECT ItemID, ItemName, PriceType, PriceValue
+FROM (
+    SELECT ItemID, ItemName, EstimatedValue, SalePrice
+    FROM Items
+    WHERE SalePrice IS NOT NULL
+) AS Src
+UNPIVOT (
+    PriceValue FOR PriceType IN (EstimatedValue, SalePrice)
+) AS Unpvt;
