@@ -35,11 +35,13 @@ GROUP BY Status;
 
 -- 1.3. Запрос 3 (Агрегатные функции с GROUP BY): Суммарная оценочная стоимость товаров в каждой категории.
 SELECT
-    CategoryID,
-    COUNT(ItemID) AS ItemsCount,
-    SUM(EstimatedValue) AS TotalEstimatedValue
-FROM Items
-GROUP BY CategoryID;
+    cat.CategoryID,
+    cat.CategoryName,
+    COUNT(i.ItemID) AS ItemsCount,
+    ISNULL(SUM(i.EstimatedValue), 0) AS TotalEstimatedValue
+FROM Categories cat
+LEFT JOIN Items i ON cat.CategoryID = i.CategoryID
+GROUP BY cat.CategoryID, cat.CategoryName;
 
 -- 1.4. Запрос 1 (GROUP BY ROLLUP по 2 столбцам): Подытоги по сумме ссуд в разрезе статусов и сотрудников.
 SELECT
@@ -57,6 +59,16 @@ SELECT
     SUM(EstimatedValue) AS TotalValue
 FROM Items
 GROUP BY CUBE (CategoryID, IsForSale);
+
+-- 1.4. Запрос 3 (GROUP BY ALL): Вывод всех категорий при фильтрации товаров через WHERE (устаревший синтаксис T-SQL, работает только с WHERE).
+SELECT
+    cat.CategoryName,
+    COUNT(i.ItemID) AS ItemsCount,
+    ISNULL(SUM(i.EstimatedValue), 0) AS TotalEstimatedValue
+FROM Categories cat
+LEFT JOIN Items i ON cat.CategoryID = i.CategoryID
+WHERE i.IsForSale = 1
+GROUP BY ALL cat.CategoryName;
 
 -- 1.5. Поиск объектов, в названиях которых НЕТ заданной последовательности букв (NOT LIKE)
 SELECT ItemID, ItemName, EstimatedValue
@@ -156,8 +168,8 @@ SELECT
     COUNT(i.ItemID) AS ItemsCount,
     AVG(i.EstimatedValue) AS AvgValue
 FROM Categories cat
-INNER JOIN Items i ON cat.CategoryID = i.CategoryID
-GROUP BY cat.CategoryName;
+LEFT JOIN Items i ON cat.CategoryID = i.CategoryID
+GROUP BY cat.CategoryID, cat.CategoryName;
 
 -- 2.6. Запрос 1 (GROUP BY + HAVING): Категории товаров, в которых числится более 1 товара.
 SELECT
